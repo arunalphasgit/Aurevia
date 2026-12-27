@@ -1,0 +1,103 @@
+{% extends 'base.html' %}{% from '_macros.html' import field, select %}{% block title %}Register{% endblock %}
+{% block content %}
+<section class="hero py-4" style="--img:url('{{ m.url('1517486808906-6ca8b3f04846') }}')"><div class="container text-center py-3"><h1 style="font-size:2.4rem">Student registration</h1><p class="opacity-75 mb-0">Fill in your details. Your application starts as Pending.</p></div></section>
+<div class="container py-5"><div class="row justify-content-center"><div class="col-lg-9" data-aos="fade-up">
+<form method="post" enctype="multipart/form-data" class="av-card p-4 p-md-5 needs-validation" novalidate>
+  <input type="hidden" name="csrf_token" id="csrf_token" value="{{ csrf_token() }}">
+  <div class="text-center mb-4"><span class="avatar lg" id="phPh"><i class="bi bi-camera"></i></span><img id="ph" class="avatar lg" style="display:none" alt="Preview">
+    <div class="mt-3"><input type="file" class="form-control mx-auto {{ 'is-invalid' if e.get('profile_photo') }}" style="max-width:320px" name="profile_photo" accept="image/png,image/jpeg,image/webp" data-preview="ph"><div class="invalid-feedback">{{ e.get('profile_photo') }}</div><div class="form-text">Optional. PNG, JPG or WEBP, up to 2 MB.</div></div></div>
+  <div class="row g-3">
+    {{ field('full_name','Full name',v,e) }}
+    {{ field('register_number','Registration number',v,e,attrs='placeholder="e.g. AUR2026101" style="text-transform:uppercase" pattern="[A-Za-z0-9]{4,20}"') }}
+
+    <!-- Email + OTP -->
+    <div class="col-md-6">
+      <label class="form-label">Email address</label>
+      <div class="input-group">
+        <input type="email" id="email" name="email" value="{{ v.get('email','') if v }}" class="form-control {{ 'is-invalid' if e.get('email') }}" required>
+        <button type="button" class="btn btn-outline-primary" onclick="sendOtp('email')">Send OTP</button>
+      </div>
+      {% if e.get('email') %}<div class="text-danger small mt-1">{{ e.get('email') }}</div>{% endif %}
+      <div class="input-group input-group-sm mt-2">
+        <input type="text" id="email_otp" class="form-control" placeholder="Enter 6-digit Email OTP" maxlength="6">
+        <button type="button" class="btn btn-success" onclick="verifyOtp('email')">Verify</button>
+      </div>
+      <div id="email_status" class="small mt-1"></div>
+    </div>
+
+    <!-- Phone + OTP -->
+    <div class="col-md-6">
+      <label class="form-label">Phone number</label>
+      <div class="input-group">
+        <input type="tel" id="phone" name="phone" value="{{ v.get('phone','') if v }}" class="form-control {{ 'is-invalid' if e.get('phone') }}" pattern="\+?[0-9 \-]{10,15}" required>
+        <button type="button" class="btn btn-outline-primary" onclick="sendOtp('phone')">Send OTP</button>
+      </div>
+      {% if e.get('phone') %}<div class="text-danger small mt-1">{{ e.get('phone') }}</div>{% endif %}
+      <div class="input-group input-group-sm mt-2">
+        <input type="text" id="phone_otp" class="form-control" placeholder="Enter 6-digit Phone OTP" maxlength="6">
+        <button type="button" class="btn btn-success" onclick="verifyOtp('phone')">Verify</button>
+      </div>
+      <div id="phone_status" class="small mt-1"></div>
+    </div>
+
+    {{ field('date_of_birth','Date of birth',v,e,'date') }}
+    {{ select('gender','Gender',genders,v,e) }}
+    {{ select('department','Department',departments,v,e) }}
+    {{ select('course','Course',courses,v,e) }}
+    {{ select('year_of_study','Year of study',[1,2,3,4,5],v,e,'col-md-12') }}
+    <div class="col-12"><label class="form-label">Address</label><textarea name="address" rows="3" class="form-control {{ 'is-invalid' if e.get('address') }}" required minlength="10">{{ v.get('address','') if v }}</textarea><div class="invalid-feedback">{{ e.get('address','Enter your full address.') }}</div></div>
+    <div class="col-md-6 position-relative"><label class="form-label">Password</label><input class="form-control {{ 'is-invalid' if e.get('password') }}" type="password" name="password" minlength="8" required><button type="button" class="pw-toggle"><i class="bi bi-eye"></i></button><div class="invalid-feedback">{{ e.get('password','Use 8+ characters with letters and numbers.') }}</div></div>
+    <div class="col-md-6"><label class="form-label">Confirm password</label><input class="form-control {{ 'is-invalid' if e.get('confirm_password') }}" type="password" name="confirm_password" minlength="8" required><div class="invalid-feedback">{{ e.get('confirm_password','Passwords must match.') }}</div></div>
+
+    <!-- Google reCAPTCHA -->
+    <div class="col-12 mt-3">
+      <div class="g-recaptcha" data-sitekey="{{ config.RECAPTCHA_SITE_KEY }}"></div>
+      {% if e.get('recaptcha') %}<div class="text-danger small mt-1">{{ e.get('recaptcha') }}</div>{% endif %}
+    </div>
+
+    <div class="col-12 d-grid mt-3"><button class="btn btn-grad btn-lg" type="submit">Create my account</button></div>
+  </div>
+  <p class="text-center text-muted mt-4 mb-0">Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+</form></div></div></div>
+
+<script src="https://www.google.com/recaptcha/api.js" async defer></script>
+<script>
+async function sendOtp(type) {
+  const val = document.getElementById(type).value.trim();
+  const status = document.getElementById(type + '_status');
+  if (!val) {
+    status.className = 'small mt-1 text-danger';
+    status.textContent = 'Please enter your ' + type + ' first.';
+    return;
+  }
+  status.className = 'small mt-1 text-muted';
+  status.textContent = 'Sending OTP...';
+  const form = new FormData();
+  form.append(type, val);
+  form.append('csrf_token', document.getElementById('csrf_token').value);
+  const url = type === 'email' ? "{{ url_for('auth.send_email_otp') }}" : "{{ url_for('auth.send_phone_otp') }}";
+  const res = await fetch(url, { method: 'POST', body: form });
+  const data = await res.json();
+  status.className = 'small mt-1 ' + (data.ok ? 'text-primary' : 'text-danger');
+  status.textContent = data.msg;
+}
+
+async function verifyOtp(type) {
+  const otp = document.getElementById(type + '_otp').value.trim();
+  const status = document.getElementById(type + '_status');
+  if (!otp) {
+    status.className = 'small mt-1 text-danger';
+    status.textContent = 'Please enter the OTP.';
+    return;
+  }
+  const form = new FormData();
+  form.append('channel', type);
+  form.append('otp', otp);
+  form.append('csrf_token', document.getElementById('csrf_token').value);
+  const res = await fetch("{{ url_for('auth.verify_otp') }}", { method: 'POST', body: form });
+  const data = await res.json();
+  status.className = 'small mt-1 ' + (data.ok ? 'text-success fw-semibold' : 'text-danger');
+  status.textContent = data.ok ? '✓ ' + data.msg : data.msg;
+}
+</script>
+{% endblock %}
