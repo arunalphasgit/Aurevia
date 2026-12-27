@@ -14,11 +14,7 @@ Flask + SQLite + SQLAlchemy + Bootstrap 5 + Chart.js + AOS. Students register an
 
 To leave the environment: `deactivate`. To enter again: `env1\Scripts\activate`.
 
-## Logins (sample data is created automatically on first run)
-| Role | Login | Password |
-|------|-------|----------|
-| Admin | admin@aurevia.edu | Admin@12345 |
-| Student | AUR2026001 (or the student's email) | Student@123 |
+
 
 Change the admin account before real use: set the environment variables
 `AUREVIA_ADMIN_EMAIL` and `AUREVIA_ADMIN_PASSWORD` BEFORE the first run (PowerShell:
